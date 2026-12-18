@@ -16,7 +16,7 @@ import (
 // config is GeoGuess's settings, every one from a GEO_ variable, the only
 // ones signalbot passes an addon called geo.
 type config struct {
-	StateDir   string        // GEO_STATE_DIR: where geo.json and the log are kept
+	StateDir   string        // GEO_STATE_DIR: where geo.json and photos are kept
 	Token      string        // GEO_MAPILLARY_TOKEN: empty is Panoramax only
 	MemLimit   int64         // GEO_MEMLIMIT, in bytes
 	Round      time.Duration // GEO_ROUND: a round's default length

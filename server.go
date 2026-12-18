@@ -173,6 +173,9 @@ func newServer(cfg config, clk clock, photos finder, logger *log.Logger) (*serve
 		seeds:   map[string]*geo.Seeds{},
 	}
 	s.srv = addon.New(addon.Config{Name: "geoguess", Title: "GeoGuess", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
+	if s.log == nil {
+		s.log = log.New(addonLogWriter{s.srv}, "", 0)
+	}
 	if err := os.MkdirAll(filepath.Join(cfg.StateDir, photoDir), 0o700); err != nil {
 		return nil, fmt.Errorf("GEO_STATE_DIR can't hold its photos: %v", bare(err))
 	}
