@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -441,7 +442,9 @@ func TestPressCancel(t *testing.T) {
 		t.Errorf("alice: %q", got)
 	}
 	ops := c.outbox("0").Ops
-	if len(ops) != 2 || ops[0].Op != "unwatch" || ops[0].Watch != id || ops[1].Op != "post" || ops[1].Text != "The game is off." {
+	if len(ops) != 3 || ops[0].Op != "buttons" || ops[0].Watch != id ||
+		!reflect.DeepEqual(ops[0].Buttons, [][]addon.Button{{{Label: "✖️", Data: "cancel:" + id, Style: addon.ButtonDanger}}}) ||
+		ops[1].Op != "unwatch" || ops[1].Watch != id || ops[2].Op != "post" || ops[2].Text != "The game is off." {
 		t.Errorf("ops %+v", ops)
 	}
 	c.s.mu.Lock()

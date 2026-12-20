@@ -1210,6 +1210,10 @@ func (s *server) lobbyAct(c *addon.Context, action, id string, pressed bool) str
 			text = fmt.Sprintf("Waiting for at least %d players: %s.", minPlayers, how)
 		}
 	case "cancel": // as /geo end in the lobby, whose answer the chat sees
+		if r.Buttons {
+			s.queue(addon.Op{Op: "buttons", Chat: r.Chat, Watch: r.ID, Text: lobbyIntro(r),
+				Buttons: [][]addon.Button{{{Label: "✖️", Data: "cancel:" + r.ID, Style: addon.ButtonDanger}}}})
+		}
 		s.callOffLocked(r, "")
 		s.queue(addon.Op{Op: "post", Chat: r.Chat, Text: offText})
 		text = "Cancelled."
