@@ -49,6 +49,18 @@ You need signalbot at `c755fc7` or newer, and Go 1.27 or newer.
    CGO_ENABLED=0 go build -ldflags='-s -w' -o /tmp/geoguess . && sudo install -D -m 755 /tmp/geoguess /opt/signalbot-addons/geoguess
    ```
 
+   Or skip building: download the nightly build of `main` (untested; each
+   one replaces the last at
+   [releases/tag/nightly](https://github.com/robdevops/GeoGuess/releases/tag/nightly),
+   Linux amd64 and arm64):
+
+   ```
+   curl -fsSLO https://github.com/robdevops/GeoGuess/releases/download/nightly/geoguess-linux-amd64.tar.gz
+   curl -fsSLO https://github.com/robdevops/GeoGuess/releases/download/nightly/SHA256SUMS
+   sha256sum -c --ignore-missing SHA256SUMS
+   tar -xzf geoguess-linux-amd64.tar.gz && sudo install -D -m 755 geoguess-linux-amd64/geoguess /opt/signalbot-addons/geoguess
+   ```
+
 2. **Get a Mapillary token.** Register an app at
    [mapillary.com/dashboard/developers](https://www.mapillary.com/dashboard/developers)
    and copy its client token (`MLY|…`). Put it in signalbot's environment
