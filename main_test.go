@@ -2458,7 +2458,7 @@ func telegramClient(t *testing.T, dir string, networks ...string) (*fakeClock, *
 }
 
 // On Telegram, which allows only some emoji as reactions, a recorded
-// guess gets 👌 and the 5-seconds-left reaction is 😱; elsewhere 📍 and
+// guess gets 👀 and the 5-seconds-left reaction is 😱; elsewhere 📍 and
 // ⏰. On a bot on several networks, the chat's own network, from the
 // call's context, decides.
 func TestTelegramEmoji(t *testing.T) {

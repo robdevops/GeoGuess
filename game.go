@@ -64,7 +64,7 @@ func readyOut(n int) string {
 // some emoji as reactions (not 📍), pinTelegram.
 const (
 	pin         = "📍"
-	pinTelegram = "👌"
+	pinTelegram = "👀"
 )
 
 // alarm is the bot's reaction to a round's photo with warnLeft to go (on
