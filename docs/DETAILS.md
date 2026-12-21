@@ -252,7 +252,7 @@ through the bot's proxy, and trusts its CA), and nothing else.
 
 | Variable | Default | Description |
 |---|---|---|
-| `GEO_STATE_DIR` | signalbot's `addons/geo` | Where GeoGuess keeps `geo.json`, its log and its photos (`photos/`). Created, mode 700, if missing; GeoGuess exits at start if it can't create, list and write it |
+| `GEO_STATE_DIR` | signalbot's `addons/geo` | Where GeoGuess keeps `geo.json` and its photos (`photos/`). Created, mode 700, if missing; GeoGuess exits at start if it can't create, list and write it |
 | `GEO_MAPILLARY_TOKEN` | empty | Mapillary client token (`MLY\|…`), sent as `Authorization: OAuth <token>`. Empty means Panoramax only, and then rounds are in France unless `GEO_REGIONS` says otherwise |
 | `GEO_MEMLIMIT` | `200MiB` | Memory limit, applied with `debug.SetMemoryLimit`, written as `GOMEMLIMIT` is (`B`, `KiB`, `MiB`, `GiB`, `TiB`), at least `16MiB` |
 | `GEO_ROUND` | `3m` | Default round length, 30s to 30m |
@@ -311,8 +311,7 @@ which keeps only its distance anyway.
 - the kinds of game (regions) played in the last 7 days, the 6
   most recent, which are kept stocked.
 
-`$GEO_STATE_DIR/geoguess.log` (moved to `geoguess.log.1` past 4 MiB at
-start) records lobbies and their player counts, rounds started, ended
+Signalbot’s log (the addon writes no separate log file) records lobbies and their player counts, rounds started, ended
 early and revealed with their guess counts, photos rejected by reason
 (such as "captioned", a photo with a caption bar burned into its top or
 bottom taller than 12% of it; a shorter bar is cropped off), and API
