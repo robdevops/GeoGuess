@@ -3,12 +3,14 @@
 A geo guesser game for [signalbot](https://github.com/robdevops/signalbot).
 `/geo` posts a street-level photo, and players guess where it was taken by
 sending a location or typed coordinates. When time is up, the bot names
-the place and ranks players by how far off they were. A game is 3 rounds.
+the place and ranks players by how far off they were. A game is 5 rounds.
 
 ```
 /geo                 start a game (rounds of GEO_ROUND, default 3 minutes)
 /geo 90s | /geo 5m   rounds of that length (30s to 30m)
 /geo europe          a game in a continent or countries (/geo AU,NZ)
+/geo start           start the lobby now, once 2 have joined (starter only)
+/geo wait            the lobby waits 30s longer (starter only; Signal)
 /geo end, /geo stop  finish now, or call off the lobby (starter only)
 /geo skip            skip this round without scoring (starter only)
 /geo scores          this chat's totals over the last 7 days
@@ -16,30 +18,43 @@ the place and ranks players by how far off they were. A game is 3 rounds.
 
 ## How to play
 
-- **Join:** in a group, react to `/geo`'s answer with any emoji. The
-  starter must react too. It starts 30s after the last join, once at
-  least 2 have joined. It is called off after 15 minutes without 2.
+- **Join:** in a group, press ✅ under `/geo`'s answer (on
+  Telegram, Discord and Slack), or react to it with any emoji (on Signal,
+  and anywhere else too). The starter must join too. On Signal it starts
+  30s after the last join, once at least 2 have joined; with buttons only
+  the starter's ▶️ starts it. It is called off after 15 minutes
+  without starting.
+- **Lobby buttons:** on Telegram, Discord and Slack, the lobby's message
+  has one row: `✅ N` for anyone, the starter too, to join, or,
+  pressed again, to leave (a toggle; N is how many are in), then for the starter only `Rounds: 3`, which switches
+  between what `/geo` opened with and double that (within 44 minutes a
+  game; at the most, "Already the most."), `▶️` once 2 have joined
+  (the press counts as their join), and `✖️`. The round length is
+  what `/geo` (or `GEO_ROUND`) gives. The row updates with each join,
+  leave and change. On Signal, type `/geo start`, `/geo end` or `/geo wait`.
 - **Telegram:** the bot sees reactions only as the group's admin. With
   privacy mode on (the default), reply to the round's photo to guess.
 - **DMs:** there is no lobby. The game starts at once: `/geo` says how
   many rounds of what length, and round 1's photo follows 2 seconds
   later. A round ends as soon as you guess.
 - **Photos not ready:** the game starts once each round has its photo
-  ("🔎 Fetching spots for 3 rounds…"); after 5 minutes it plays the
+  ("🔎 Fetching spots for 5 rounds…"); after 5 minutes it plays the
   rounds it found, or is called off with none.
 - **Answer:** send a location (Signal: **+** → Location; Telegram:
   📎 → Location), or type coordinates such as `-37.81, 144.96`.
 - **Points:** the nearest guess wins a round. Most round wins takes the
   game, with points shown alongside. A tie gets a tie-breaker round.
 - **Early end:** a round ends once all players have guessed.
-- **⏰ with 5 seconds left** on each round's photo.
+- **⏰ with 5 seconds left** on each round's photo (😱 on Telegram, which
+  allows only some emoji as reactions; a counted guess gets 👌 there,
+  📍 elsewhere).
 - **No repeats:** none of the last 1,000 photos comes round again soon.
 - **After:** for an hour, a reply to the game's messages that asks the
   bot gets "That game is over. Start another with /geo."
 
 ## Quick start
 
-You need signalbot at `c755fc7` or newer, and Go 1.27 or newer.
+You need signalbot at `c57871e` or newer, and Go 1.27 or newer.
 
 1. **Build it:**
 
@@ -76,7 +91,8 @@ You need signalbot at `c755fc7` or newer, and Go 1.27 or newer.
 3. **Add it to the MCP servers file** (`MCP_CONFIG`). It must be called
    `geo`. `chats: ["all"]` plays in every group; list group IDs to limit
    it, and add `"dms": true` to play in DMs too. `react` is for the 📍
-   on a counted guess and the ⏰ with 5 seconds left.
+   on a counted guess and the ⏰ with 5 seconds left (👌 and 😱 on
+   Telegram).
 
    ```jsonc
    "geo": {

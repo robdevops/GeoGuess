@@ -88,6 +88,15 @@ type round struct {
 	Joined   []string       `json:"joined,omitempty"`   // who has joined
 	LastJoin time.Time      `json:"lastJoin,omitempty"` // when the last player joined: the game starts lobbyWait after
 	CallOff  time.Time      `json:"callOff,omitempty"`  // when the lobby gives up with fewer than minPlayers
+	Extra    time.Duration  `json:"extra,omitempty"`    // the starter's extra wait (⏱ +30s, /geo wait), after lobbyWait, within CallOff
+	// Buttons marks a lobby with buttons: no timer starts it, only ▶️
+	// or /geo start; its toggle switches the rounds between BaseOf, what it
+	// opened with, and double that, within the game's limits.
+	Buttons bool `json:"buttons,omitempty"`
+	BaseOf  int  `json:"baseOf,omitempty"`
+	// Network is the chat network the game started on ("telegram", ...),
+	// for its reactions and caption; "" in a game saved before it was kept.
+	Network string `json:"network,omitempty"`
 
 	starting bool // /geo is still deciding its answer: not saved, as the bot has no watch for it yet
 }
@@ -142,7 +151,7 @@ const (
 	// may run, with the gap before each round's photo: with lobbyMax (or,
 	// without a lobby, fetchMax, the time to gather its photos), within the
 	// bot's default watch_max of 1h.
-	gameRounds = 3
+	gameRounds = 5
 	// gapTime is the pause between a round's results and the next photo,
 	// so players can read the results.
 	gapTime = 10 * time.Second
@@ -172,7 +181,7 @@ func newServer(cfg config, clk clock, photos finder, logger *log.Logger) (*serve
 		changed: make(chan struct{}),
 		seeds:   map[string]*geo.Seeds{},
 	}
-	s.srv = addon.New(addon.Config{Name: "geoguess", Title: "GeoGuess", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
+	s.srv = addon.New(addon.Config{Name: "geoguess", Title: "GeoGuess", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	if err := os.MkdirAll(filepath.Join(cfg.StateDir, photoDir), 0o700); err != nil {
 		return nil, fmt.Errorf("GEO_STATE_DIR can't hold its photos: %v", bare(err))
 	}

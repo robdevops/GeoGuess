@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,13 +35,11 @@ type fakeClock struct {
 type fakeTimer struct {
 	at      time.Time
 	f       func()
-	stopped bool
+	stopped atomic.Bool // stopped under the server's lock while Advance reads it
 }
 
 func (t *fakeTimer) Stop() bool {
-	was := !t.stopped
-	t.stopped = true
-	return was
+	return !t.stopped.Swap(true)
 }
 
 func (c *fakeClock) Now() time.Time {
@@ -72,7 +71,7 @@ func (c *fakeClock) Advance(d time.Duration) {
 	c.mu.Unlock()
 	slices.SortStableFunc(due, func(a, b *fakeTimer) int { return a.at.Compare(b.at) })
 	for _, t := range due {
-		if !t.stopped {
+		if !t.stopped.Load() {
 			t.f()
 		}
 	}
@@ -317,6 +316,9 @@ func from(clk clock, chat, user string) callContext {
 // tool calls a tool as the bot does, with the message's context in _meta.
 func (c *client) tool(name string, args map[string]string, ctx callContext) toolResult {
 	c.t.Helper()
+	if ctx.Network == "" { // a bot on one network: its chats show buttons if it does
+		ctx.Buttons = c.s.srv.Buttons()
+	}
 	var r toolResult
 	c.result("tools/call", map[string]any{
 		"name": name, "arguments": args,
@@ -493,7 +495,7 @@ func TestInitializeAndTools(t *testing.T) {
 			t.Errorf("tool %+v", tl)
 		}
 	}
-	if !slices.Equal(names, []string{"geo", "geo_guess"}) {
+	if !slices.Equal(names, []string{"geo", "geo_guess", "geo_press"}) {
 		t.Errorf("tools %v", names)
 	}
 	var pong struct{}
@@ -884,7 +886,7 @@ func TestNoPhotoAndRegions(t *testing.T) {
 func TestConfig(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	c, err := loadConfig(env(map[string]string{"GEO_STATE_DIR": "/x"}))
-	if err != nil || c.Round != 3*time.Minute || c.MemLimit != 200<<20 || c.Buffer != 4 || c.MinQuality != 0.5 || c.Keep != nil || c.grace != startGrace || c.gap != gapTime ||
+	if err != nil || c.Round != 3*time.Minute || c.MemLimit != 200<<20 || c.Buffer != gameRounds+1 || c.MinQuality != 0.5 || c.Keep != nil || c.grace != startGrace || c.gap != gapTime ||
 		c.Nominatim != geo.NominatimURL || c.Panoramax != geo.PanoramaxURL || c.Mapillary != geo.MapillaryURL || c.MaxAge < 10*365*24*time.Hour {
 		t.Errorf("defaults %+v, %v", c, err)
 	}
@@ -1206,7 +1208,7 @@ func TestLabels(t *testing.T) {
 	}
 	r := &round{Deadline: time.Unix(1000, 0)}
 	for left, want := range map[time.Duration]string{30 * time.Second: "30s", 2 * time.Minute: "2m", 102 * time.Second: "1m42s", -time.Second: "0s"} {
-		if got := words(busy(r, r.Deadline.Add(-left))); got != fmt.Sprintf("A round is on: %s left.", want) {
+		if got := words(busy(r, "", r.Deadline.Add(-left))); got != fmt.Sprintf("A round is on: %s left.", want) {
 			t.Errorf("busy %s: %q", left, got)
 		}
 	}
@@ -2433,5 +2435,77 @@ func TestAlarmRestart(t *testing.T) {
 			t.Errorf("%s on: a ⏰ with 5s left at the restart: %+v", after, a)
 		}
 		c.close()
+	}
+}
+
+// telegramClient is a fake clock and a client of a server initialized by
+// a bot on network, or, with several, on networks (the first being its
+// Network); its outbox is read, not subscribed to.
+func telegramClient(t *testing.T, dir string, networks ...string) (*fakeClock, *client) {
+	t.Helper()
+	clk := &fakeClock{now: time.Date(2026, 11, 20, 14, 0, 0, 0, time.UTC)}
+	c := connect(t, testServer(t, dir, clk, &fakeFinder{}, io.Discard))
+	caps := map[string]any{"version": 1, "network": networks[0]}
+	if len(networks) > 1 {
+		caps["networks"] = networks
+	}
+	c.result("initialize", map[string]any{
+		"protocolVersion": protocolVersion,
+		"capabilities":    map[string]any{"experimental": map[string]any{vendor + "addon": caps}},
+	}, new(initializeResult))
+	c.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	return clk, c
+}
+
+// On Telegram, which allows only some emoji as reactions, a recorded
+// guess gets 👌 and the 5-seconds-left reaction is 😱; elsewhere 📍 and
+// ⏰. On a bot on several networks, the chat's own network, from the
+// call's context, decides.
+func TestTelegramEmoji(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		networks   []string
+		chat       string // the call's context's, "" for none
+		pin, alarm string
+	}{
+		{"telegram", []string{"telegram"}, "", pinTelegram, alarmTelegram},
+		{"signal", []string{"signal"}, "", pin, alarm},
+		{"a Telegram chat on two", []string{"signal", "telegram"}, "telegram", pinTelegram, alarmTelegram},
+		{"a Signal chat on two", []string{"telegram", "signal"}, "signal", pin, alarm},
+	} {
+		clk, c := telegramClient(t, t.TempDir(), tc.networks...)
+		ctx := from(clk, chat, alice)
+		ctx.Network = tc.chat
+		_, photo, cursor := c.begin(clk, "1m", ctx)
+		g := from(clk, chat, alice)
+		g.Network = tc.chat
+		if r := c.guess("-37.6, 143.9", g); r.Meta == nil || r.Meta.React != tc.pin {
+			t.Errorf("%s: the guess's reaction %+v", tc.name, r.Meta)
+		}
+		clk.Advance(time.Minute - warnLeft)
+		a := alarms(c.outbox(cursor).Ops)
+		if len(a) != 1 || a[0].Post != photo.ID || a[0].Emoji != tc.alarm {
+			t.Errorf("%s: the 5s reaction %+v, want %s on %s", tc.name, a, tc.alarm, photo.ID)
+		}
+		c.close()
+	}
+}
+
+// The game's network is saved with it, so after a restart its ⏰ is
+// still Telegram's.
+func TestTelegramEmojiRestart(t *testing.T) {
+	dir := t.TempDir()
+	clk, c := telegramClient(t, dir, "signal", "telegram")
+	ctx := from(clk, chat, alice)
+	ctx.Network = "telegram"
+	_, photo, _ := c.begin(clk, "1m", ctx)
+	c.close()
+
+	clk = &fakeClock{now: clk.Now().Add(20 * time.Second)}
+	c = connect(t, testServer(t, dir, clk, &fakeFinder{}, io.Discard))
+	clk.Advance(time.Minute - warnLeft - 20*time.Second)
+	a := alarms(c.outbox("0").Ops)
+	if len(a) != 1 || a[0].Post != photo.ID || a[0].Emoji != alarmTelegram {
+		t.Errorf("the 5s reaction after a restart %+v, want %s on %s", a, alarmTelegram, photo.ID)
 	}
 }

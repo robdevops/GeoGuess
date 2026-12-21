@@ -11,7 +11,7 @@ pin, confirm on Signal, and send), or typed coordinates such as
 `-37.81, 144.96`; when time is up the bot names the place and ranks
 players by how far off they were.
 
-A game is 3 rounds, 3 photos. A round ends at its time, or as soon as all
+A game is 5 rounds, 5 photos. A round ends at its time, or as soon as all
 the game's players have guessed (3s later, for guesses still on their
 way), so a game goes as fast as its players. Anyone else may still guess
 and score, but isn't waited for. Each round's results come out when it
@@ -19,13 +19,17 @@ ends, then, 10 seconds later so they can be read, the next photo, whose
 time starts then.
 
 In a group, a game starts with a lobby: react to `/geo`'s answer with any
-emoji to join (take the reaction back to leave). Whoever starts it must
-react too. It starts 30 seconds after the last player joins, once there
-are at least 2 of you, and is called off if fewer than 2 have joined after
-15 minutes. On Telegram the bot sees reactions only as the group's admin,
+emoji to join (take the reaction back to leave), or, where the lobby has
+buttons, press ✅, whose intro then says so instead. Whoever starts
+it must join too. Without buttons it starts 30 seconds after the last
+player joins, once there are at least 2 of you, and is called off if fewer
+than 2 have joined after 15 minutes; with buttons only the starter's ▶️
+(or `/geo start`) starts it, and it is called off after 15 minutes
+without that ("Nobody pressed ▶️ in time, so the game is off." if 2
+had joined). On Telegram the bot sees reactions only as the group's admin,
 so without that nobody can join. In a DM there's no lobby: the game
 starts at once, `/geo` answering with the game's rounds and their length
-("🌍 **GeoGuess** · 3 rounds of 3 min: guess where each photo was
+("🌍 **GeoGuess** · 5 rounds of 3 min: guess where each photo was
 taken.") and round 1's photo following 2 seconds later, and a round ends
 as soon as you guess.
 
@@ -35,7 +39,7 @@ over. Start another with /geo." instead of the model's answer. The bot
 keeps this in memory only, so a restart forgets it.
 
 Best of 3 wins: the nearest guess wins a round, and whoever wins the most
-rounds wins the game, with points shown alongside. All 3 rounds are
+rounds wins the game, with points shown alongside. All 5 rounds are
 played. If the top players are tied on wins, a tie-breaker round follows,
 with the game's spare photo:
 anyone may guess, but only the tied players can win it, and it ends once
@@ -52,6 +56,50 @@ A length and regions combine, as in `/geo europe 90s`.
 calls the game off. `/geo skip` goes on to the next round without
 scoring this one. Only the player who started the game may do either.
 
+In the lobby, the starter's `/geo start` (or the ▶️ button) starts
+the game at once, counting as their join, once at least 2 have joined, as
+when the countdown ends; with fewer it says so ("Waiting for at least 2
+players: press ✅ to join." with buttons, else "…: react to join.")
+and the lobby goes on. On Signal, `/geo wait` makes the lobby wait 30s
+longer per use, for the countdown running or one still to come, but never
+past the lobby's 15 minutes; the extra wait is saved with the lobby. With
+buttons there is no countdown, and `/geo wait` says so.
+
+The buttons come under the lobby's message where the chat's network shows
+buttons (the bot says so in `initialize`), all in one row:
+
+    [✅ N] [Rounds: 3] [▶️] [✖️]
+
+✅, for anyone, is a toggle: a reaction's join, by the presser's
+pseudonym, or, from a player already in (by ✅, a reaction, or the
+starter's), a reaction taken back, which leaves. It is saved as a
+reaction's is, and the row is re-sent, so the count drops and ▶️ goes
+below 2. Its pop-up is "You're in: 2 ready." or "You're out: 1 ready."
+(how many are in). The starter may leave too; their ▶️ still counts as
+their join. After the lobby, a press still says "That game has already
+started." or "That game is over."; reactions still count, and taking
+one back leaves. The rest are the starter's. The rounds toggle has
+two settings: what the lobby opened with (5 rounds) and double that,
+capped so the whole game is within 44 minutes; if the first is already
+the most, a press says "Already the most." and changes nothing. The
+round length is what `/geo` gives, or `GEO_ROUND`; there is no button for
+it.
+A press's pop-up is the new setting ("Rounds: 6"), which the game that
+starts plays: more rounds reserve more photos, gathered while the lobby
+lasts if the stock lacks them (for up to 5 minutes from the press, never
+past the lobby's 15), and fewer return the spares to the stock. ▶️
+shows once 2 have joined. ✖️ calls the lobby off as `/geo end`
+does. Every join, leave or toggle queues a `buttons` op for the lobby's
+watch with the row as it now is, which replaces the buttons under the
+intro, keeping its text (so the intro still gives the opening rounds and
+length). Each press calls the bot-only tool `geo_press` with `ready:`,
+`t1:` (rounds), `start:` or `cancel:` and the game's ID, and its answer
+is the pop-up; under an older game, or once the lobby is over, a press
+(an older lobby's `wait:` too) does nothing but say so. The answer timer
+toggle (`t2:`) is gone: a press of one under a lobby from before says
+"That button is gone." and changes nothing. A second `/geo` in the lobby says a game is waiting for players,
+and with buttons to press ✅, and without buttons to react to its message (its starter is also told `/geo start`).
+
 The keys of the last 1,000 photos used are kept, so none comes round
 again soon.
 
@@ -59,10 +107,10 @@ again soon.
 
 A game never searches for a photo once it has begun. `/geo` reserves a
 photo for each of its rounds, and a spare for a tie-breaker (4 in all for
-3 rounds), from the stock of photos kept ready (below). With a photo for
+5 rounds), from the stock of photos kept ready (below). With a photo for
 each round in hand, or within about 3 seconds, the game starts as above.
 Otherwise, in a DM or a group without a lobby, `/geo` answers "🔎 Fetching
-spots for 3 rounds…"; in a lobby,
+spots for 5 rounds…"; in a lobby,
 `/geo` answers with the intro at once, the photos are gathered while
 players join, and if some are still missing
 when the countdown ends the bot posts "🔎 Still fetching: 2 of 3 spots
@@ -85,7 +133,7 @@ try again in a moment.
 ### The stock
 
 GeoGuess keeps photos ready, found ahead by one search at a time:
-`GEO_BUFFER` (default 4, a full game with its spare) for `GEO_REGIONS`,
+`GEO_BUFFER` (default 6, a full game with its spare) for `GEO_REGIONS`,
 and a full game's 4 for each `GEO_KEEP` region and for each of the 6 kinds
 of game (regions, as in `/geo AU,NZ`) most recently played in the last 7
 days, so after one `/geo AU` the next usually starts at once. The kinds
@@ -161,7 +209,8 @@ what gives it the `GEO_` settings.
 `chats` takes the groups' IDs as Signal or Telegram shows them, or
 `["all"]`; add `"dms": true` to play in DMs too. GeoGuess needs `post`
 (for the results), `react` (the 📍 on a counted guess, and the ⏰ on a
-round's photo with 5 seconds left) and `watch` (to read guesses and the
+round's photo with 5 seconds left; on Telegram, which allows only some
+emoji as reactions, 👌 and 😱) and `watch` (to read guesses and the
 lobby's reactions).
 
 The ⏰ is one more reaction a round, against the bot's per-chat rate for
@@ -173,8 +222,9 @@ well within it.
 
 A game's watch lasts at most 59 minutes and 5 seconds (a lobby's 15
 minutes, in which its photos are gathered too, or without a lobby 5 to
-gather them, then at most 44 for the game), so the default `watch_max`
-of 1h is enough. A watch is set once, by `/geo`'s
+gather them, then at most 44 for the game; a lobby with buttons always
+asks for all of that, as its toggles may lengthen the game), so the
+default `watch_max` of 1h is enough. A watch is set once, by `/geo`'s
 answer, and can't be extended. `/geo` waits at most about 3 seconds for
 photos before it answers, so any `timeout` above 5 seconds will do.
 GeoGuess never waits past the bot's timeout anyway, less a few seconds to
@@ -209,7 +259,7 @@ through the bot's proxy, and trusts its CA), and nothing else.
 | `GEO_REGIONS` | empty (world) | Continents (`europe`, `asia`, `africa`, `north-america`, `south-america`, `oceania`) or ISO country codes, comma-separated |
 | `GEO_MIN_QUALITY` | `0.5` | Minimum Mapillary `quality_score` (0 to 1), when a photo has one |
 | `GEO_MAX_AGE_YEARS` | `10` | Ignore older photos; more than 0, up to 100 |
-| `GEO_BUFFER` | `4` | Checked photos kept ready for `GEO_REGIONS` (1 to 20); 4 is a full game with its spare |
+| `GEO_BUFFER` | `6` | Checked photos kept ready for `GEO_REGIONS` (1 to 20); 6 is a full game with its spare |
 | `GEO_KEEP` | empty | Regions to always keep a full game's photos ready for, comma-separated, in `GEO_REGIONS`'s names: `AU,NZ` keeps a game's worth for `/geo AU` and for `/geo NZ`. Kept as the regions games used lately are (see [the stock](#the-stock)), but for good |
 | `GEO_NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | Reverse geocoder for the place names; `https://` only, as it is sent each round's answer |
 | `GEO_PANORAMAX_URL` | `https://api.panoramax.xyz` | Panoramax API (a STAC catalogue), such as one instance's; `https://` only |
@@ -283,20 +333,25 @@ their cancellation, and the outbox the bot reads. GeoGuess adds:
   game, until 5s past its latest end, with `guard` "No hints during a
   round 😉" and `over` "That game is over. Start another with /geo.". In a
   DM, or a group without a lobby, the answer is the game's intro ("🌍
-  **GeoGuess** · 3 rounds of 3 min: …"), or, with photos missing, the
+  **GeoGuess** · 5 rounds of 3 min: …"), or, with photos missing, the
   "Fetching" text; round 1's photo always follows as a `post` with the
   image: 2s after the answer with the photos ready, else once they are
   in. In a group, if the bot says it takes `watchReactions`,
   it is the lobby's intro and the watch has `reactions`; round 1's photo
   follows as a `post` when the lobby starts the game (after a "Still
-  fetching" `post` if photos are missing). A recorded guess answers with
-  the reaction 📍. `/geo` gives up in time for the bot's `deadline`.
+  fetching" `post` if photos are missing). Where the bot shows buttons,
+  the answer has the lobby's row and `onPress` `geo_press`, and each
+  change to the row is a `buttons` op with the watch's ID. A recorded guess answers with
+  the reaction 📍 (👌 on Telegram). `/geo` gives up in time for the bot's `deadline`.
 - When a round ends GeoGuess queues a `post` with the results, its players
   as `{u_…}` placeholders, then the next round's photo, one the game
   reserved, as a `post` with the image; after the last round, the totals
   and an `unwatch`. With 5s left in a round, GeoGuess queues a `react`
   with `post` set to the op ID of the round's photo `post`, `chat` to its
-  chat and `emoji` ⏰, so the bot reacts to its own message. A round that
+  chat and `emoji` ⏰ (😱 on Telegram), so the bot reacts to its own
+  message. The game's network (the call context's `network` when the bot
+  is on several, else the bot's) is saved with it when it starts, so a
+  reaction queued later, or after a restart, uses that network's emoji. A round that
   ended early, was skipped or ended, or is shorter than 10s gets none.
   Every round's photo, round 1's too, is a `post`, so each has an op ID
   for its ⏰. The photo's op ID is saved with the round, so the
