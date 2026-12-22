@@ -213,6 +213,24 @@ func connect(t *testing.T, s *server) *client {
 	return c
 }
 
+// notify queues a notification for note without ever blocking the reader:
+// a test that never takes its notifications must not stall the server's
+// writes, and so every response after them. When the queue is full the
+// oldest is dropped; a test waiting for one takes them as they come.
+func (c *client) notify(method string) {
+	for {
+		select {
+		case c.notes <- method:
+			return
+		default:
+		}
+		select {
+		case <-c.notes:
+		default:
+		}
+	}
+}
+
 // read checks and dispatches each line the server writes.
 func (c *client) read(r io.Reader) {
 	sc := bufio.NewScanner(r)
@@ -230,7 +248,7 @@ func (c *client) read(r io.Reader) {
 		}
 		switch {
 		case m.Method != "" && len(m.ID) == 0:
-			c.notes <- m.Method
+			c.notify(m.Method)
 		case len(m.ID) > 0 && m.Method == "" && (m.Error == nil) != (len(m.Result) == 0):
 			c.mu.Lock()
 			ch := c.waiting[string(m.ID)]
