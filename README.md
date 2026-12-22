@@ -56,6 +56,22 @@ the place and ranks players by how far off they were. A game is 5 rounds.
 
 You need signalbot at `c57871e` or newer, and Go 1.27 or newer.
 
+**The quick way**, with signalbot `29bba8b` or newer, on Linux amd64 or arm64:
+
+```
+sudo signalbot addon install geo
+```
+
+That downloads the nightly build of `main`, checks it against the release's
+`SHA256SUMS`, puts it in `/opt/signalbot-addons`, and writes the server
+in step 3, enabled, to `/etc/signalbot/mcp.d/geo.json`. Then set
+`GEO_MAPILLARY_TOKEN` (step 2), point `MCP_CONFIG` at `/etc/signalbot/mcp.d` in signalbot's environment file
+(`/etc/signalbot.env`), restart signalbot, and send `/geo`.
+`sudo signalbot addon disable geo` turns it off, and `enable` on again; see
+[Installing an addon](https://github.com/robdevops/signalbot/blob/main/docs/FILES_LINKS_TOOLS_MCP.md#installing-an-addon).
+
+Or by hand:
+
 1. **Build it:**
 
    ```
@@ -101,6 +117,9 @@ You need signalbot at `c57871e` or newer, and Go 1.27 or newer.
      "addon": {"chats": ["all"], "post": true, "react": true, "watch": true, "watch_max": "1h"}
    }
    ```
+
+   With `MCP_CONFIG` a directory, such as `/etc/signalbot/mcp.d`, put it
+   in a file of its own there, `geo.json`, as `{"mcpServers": {…}}`.
 
 4. **Restart signalbot** and type `/geo` in the group.
 
