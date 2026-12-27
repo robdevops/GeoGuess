@@ -86,10 +86,10 @@ Or by hand:
    Linux amd64 and arm64):
 
    ```
-   curl -fsSLO https://github.com/robdevops/GeoGuess/releases/download/nightly/geoguess-linux-amd64.tar.gz
+   curl -fsSLO https://github.com/robdevops/GeoGuess/releases/download/nightly/geoguess-addon-linux-amd64.tar.gz
    curl -fsSLO https://github.com/robdevops/GeoGuess/releases/download/nightly/SHA256SUMS
    sha256sum -c --ignore-missing SHA256SUMS
-   tar -xzf geoguess-linux-amd64.tar.gz && sudo install -D -m 755 geoguess-linux-amd64/geoguess /opt/signalbot-addons/geoguess
+   tar -xzf geoguess-addon-linux-amd64.tar.gz && sudo install -D -m 755 geoguess-addon-linux-amd64/geoguess /opt/signalbot-addons/geoguess
    ```
 
 2. **Get a Mapillary token.** Register an app at
